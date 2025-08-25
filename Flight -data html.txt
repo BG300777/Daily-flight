@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Data Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1.10.7/dayjs.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #4285f4;
+            --success: #34a853;
+            --warning: #f9ab00;
+            --danger: #ea4335;
+            --light: #f8f9fa;
+            --dark: #202124;
+            --gray: #5f6368;
+            --border: #dadce0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7f9;
+            color: var(--dark);
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .header-left h1 {
+            font-size: 24px;
+            color: var(--dark);
+        }
+        
+        .header-left p {
+            color: var(--gray);
+            font-size: 14px;
+        }
+        
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .date-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .date-selector select, .date-selector button {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: white;
+            color: var(--dark);
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-buttons button {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: white;
+            color: var(--dark);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .action-buttons button.primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .dashboard-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+        
+        .dashboard-section h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: var(--dark);
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .kpi-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .kpi-card {
+            background: var(--light);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            text-align: center;
+        }
+        
+        .kpi-card h3 {
+            font-size: 14px;
+            color: var(--gray);
+            margin-bottom: 10px;
+        }
+        
+        .kpi-card .value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .kpi-card .trend {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        
+        .trend.up {
+            color: var(--success);
+        }
+        
+        .trend.down {
+            color: var(--danger);
+        }
+        
+        .chart-card {
+            margin-bottom: 20px;
+        }
+        
+        .chart-card h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: var(--dark);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .small-chart-container {
+            position: relative;
+            height: 200px;
+        }
+        
+        .summary-table {
+            overflow-x: auto;
+            margin-bottom: 20px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        th {
+            background-color: var(--light);
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .data-input {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+        
+        .data-input h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: var(--dark);
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .input-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group label {
+            font-size: 14px;
+            margin-bottom: 5px;
+            color: var(--gray);
+        }
+        
+        .form-group input, .form-group select {
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            grid-column: 1 / -1;
+        }
+        
+        .form-actions button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .form-actions button.save {
+            background: var(--success);
+            color: white;
+        }
+        
+        .form-actions button.reset {
+            background: var(--light);
+            color: var(--dark);
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--gray);
+            font-size: 14px;
+            margin-top: 20px;
+            border-top: 1px solid var(--border);
+        }
+        
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .kpi-cards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .input-form {
+                grid-template-columns: 1fr;
+            }
+            
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            
+            .header-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <h1>Flight Data Dashboard</h1>
+                <p>Daily and Monthly Flight Performance Analysis</p>
+            </div>
+            <div class="header-right">
+                <div class="date-selector">
+                    <select id="month-select">
+                        <option value="0">January</option>
+                        <option value="1">February</option>
+                        <option value="2">March</option>
+                        <option value="3">April</option>
+                        <option value="4">May</option>
+                        <option value="5">June</option>
+                        <option value="6">July</option>
+                        <option value="7">August</option>
+                        <option value="8">September</option>
+                        <option value="9">October</option>
+                        <option value="10">November</option>
+                        <option value="11">December</option>
+                    </select>
+                    <select id="year-select">
+                        <option value="2023">2023</option>
+                        <option value="2024">2024</option>
+                        <option value="2025" selected>2025</option>
+                    </select>
+                </div>
+                <div class="action-buttons">
+                    <button class="primary" id="calculate-btn">
+                        Calculate Monthly Summary
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="data-input">
+            <h2>Enter Flight Data</h2>
+            <div class="input-form">
+                <div class="form-group">
+                    <label for="input-date">Date</label>
+                    <input type="date" id="input-date" value="2025-08-01">
+                </div>
+                <div class="form-group">
+                    <label for="input-flightno">Flight No</label>
+                    <input type="text" id="input-flightno" placeholder="5J760">
+                </div>
+                <div class="form-group">
+                    <label for="input-airline">Airline</label>
+                    <input type="text" id="input-airline" placeholder="Cebu Pacific">
+                </div>
+                <div class="form-group">
+                    <label for="input-std">STD (HH:MM)</label>
+                    <input type="text" id="input-std" placeholder="0:05">
+                </div>
+                <div class="form-group">
+                    <label for="input-atd">ATD (HH:MM)</label>
+                    <input type="text" id="input-atd" placeholder="0:06">
+                </div>
+                <div class="form-group">
+                    <label for="input-passengers">Passengers</label>
+                    <input type="number" id="input-passengers" placeholder="165">
+                </div>
+                <div class="form-group">
+                    <label for="input-baggage">Baggage</label>
+                    <input type="number" id="input-baggage" placeholder="170">
+                </div>
+                <div class="form-group">
+                    <label for="input-loadfactor">Load Factor (%)</label>
+                    <input type="number" id="input-loadfactor" placeholder="91.67" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label for="input-aircraft">Aircraft Type</label>
+                    <input type="text" id="input-aircraft" placeholder="A320">
+                </div>
+                <div class="form-actions">
+                    <button class="save" id="add-flight-btn">Add Flight Data</button>
+                    <button class="reset" id="reset-form-btn">Reset Form</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="dashboard-section">
+                <h2>Daily Flight Summary</h2>
+                
+                <div class="kpi-cards">
+                    <div class="kpi-card">
+                        <h3>Total Flights</h3>
+                        <div class="value" id="daily-total">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Delayed Flights</h3>
+                        <div class="value" id="daily-delayed">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>On Time Flights</h3>
+                        <div class="value" id="daily-ontime">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Early Flights</h3>
+                        <div class="value" id="daily-early">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Total Passengers</h3>
+                        <div class="value" id="daily-passengers">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Total Baggage</h3>
+                        <div class="value" id="daily-baggage">0</div>
+                        <div class="trend">Today</div>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <h3>Flight Status Distribution</h3>
+                    <div class="chart-container">
+                        <canvas id="dailyStatusChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="summary-table">
+                    <h3>Flight Details</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Flight No</th>
+                                <th>Airline</th>
+                                <th>STD</th>
+                                <th>ATD</th>
+                                <th>Delay</th>
+                                <th>Passengers</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flight-details-body">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="dashboard-section">
+                <h2>Monthly Flight Summary</h2>
+                
+                <div class="kpi-cards">
+                    <div class="kpi-card">
+                        <h3>Total Flights</h3>
+                        <div class="value" id="monthly-total">0</div>
+                        <div class="trend">August 2025</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Delayed Flights</h3>
+                        <div class="value" id="monthly-delayed">0</div>
+                        <div class="trend">August 2025</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>On Time Flights</h3>
+                        <div class="value" id="monthly-ontime">0</div>
+                        <div class="trend">August 2025</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Total Passengers</h3>
+                        <div class="value" id="monthly-passengers">0</div>
+                        <div class="trend">August 2025</div>
+                    </div>
+                    <div class="kpi-card">
+                        <h3>Avg. Load Factor</h3>
+                        <div class="value" id="monthly-loadfactor">0%</div>
+                        <div class="trend">August 2025</div>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <h3>Daily Flight Trends</h3>
+                    <div class="chart-container">
+                        <canvas id="monthlyTrendChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="summary-table">
+                    <h3>Daily Summary</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Flights</th>
+                                <th>Delayed</th>
+                                <th>On Time</th>
+                                <th>Passengers</th>
+                                <th>Baggage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-summary-body">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Flight Data Dashboard © 2025 | Data updated: <span id="last-updated"></span></p>
+        </footer>
+    </div>
+
+    <script>
+        // Set current date
+        document.getElementById('last-updated').textContent = new Date().toLocaleDateString();
+        
+        // Set current month and year in selectors
+        const currentDate = new Date();
+        document.getElementById('month-select').value = currentDate.getMonth();
+        document.getElementById('year-select').value = currentDate.getFullYear();
+        
+        // Sample flight data for demonstration
+        let flightData = [];
+        let dailySummaries = [];
+        
+        // Initialize with sample data for August 1, 2025
+        function initSampleData() {
+            flightData = [
+                {
+                    date: "2025-08-01",
+                    flightNo: "5J760",
+                    airline: "Cebu Pacific",
+                    std: "0:05",
+                    atd: "0:06",
+                    delay: 1,
+                    passengers: 165,
+                    baggage: 170,
+                    loadFactor: 91.67,
+                    aircraft: "A320",
+                    status: "Delayed"
+                },
+                {
+                    date: "2025-08-01",
+                    flightNo: "CX798",
+                    airline: "Cathay Pacific",
+                    std: "0:05",
+                    atd: "0:04",
+                    delay: -1,
+                    passengers: 355,
+                    baggage: 230,
+                    loadFactor: 97.26,
+                    aircraft: "A350-900",
+                    status: "On Time"
+                },
+                {
+                    date: "2025-08-01",
+                    flightNo: "EK359",
+                    airline: "Emirates",
+                    std: "0:25",
+                    atd: "0:35",
+                    delay: 10,
+                    passengers: 325,
+                    baggage: 400,
+                    loadFactor: 82.07,
+                    aircraft: "B777-300",
+                    status: "Delayed"
+                },
+                {
+                    date: "2025-08-01",
+                    flightNo: "EY473",
+                    airline: "Etihad Airways",
+                    std: "0:45",
+                    atd: "0:43",
+                    delay: -2,
+                    passengers: 310,
+                    baggage: 300,
+                    loadFactor: 98.41,
+                    aircraft: "B777-200",
+                    status: "On Time"
+                },
+                {
+                    date: "2025-08-01",
+                    flightNo: "QR955",
+                    airline: "Qatar Airways",
+                    std: "0:55",
+                    atd: "0:52",
+                    delay: -3,
+                    passengers: 360,
+                    baggage: 400,
+                    loadFactor: 90.91,
+                    aircraft: "B777-300",
+                    status: "On Time"
+                }
+            ];
+            
+            updateDailySummary("2025-08-01");
+            updateDashboard();
+        }
+        
+        // Calculate time difference in minutes
+        function calculateDelay(std, atd) {
+            // Parse time strings (format: H:MM or HH:MM)
+            const parseTime = (timeStr) => {
+                const [hours, minutes] = timeStr.split(':').map(Number);
+                return hours * 60 + minutes;
+            };
+            
+            const stdMinutes = parseTime(std);
+            const atdMinutes = parseTime(atd);
+            
+            return atdMinutes - stdMinutes;
+        }
+        
+        // Determine status based on delay
+        function determineStatus(delay) {
+            if (delay > 0) return "Delayed";
+            if (delay < 0) return "Early";
+            return "On Time";
+        }
+        
+        // Update daily summary for a specific date
+        function updateDailySummary(date) {
+            const dailyFlights = flightData.filter(flight => flight.date === date);
+            
+            if (dailyFlights.length === 0) {
+                // Remove existing summary for this date if no flights
+                dailySummaries = dailySummaries.filter(summary => summary.date !== date);
+                return;
+            }
+            
+            const totalFlights = dailyFlights.length;
+            const delayedFlights = dailyFlights.filter(flight => flight.status === "Delayed").length;
+            const onTimeFlights = dailyFlights.filter(flight => flight.status === "On Time").length;
+            const earlyFlights = dailyFlights.filter(flight => flight.status === "Early").length;
+            const totalPassengers = dailyFlights.reduce((sum, flight) => sum + flight.passengers, 0);
+            const totalBaggage = dailyFlights.reduce((sum, flight) => sum + flight.baggage, 0);
+            const avgLoadFactor = dailyFlights.reduce((sum, flight) => sum + flight.loadFactor, 0) / totalFlights;
+            
+            // Update or add daily summary
+            const existingIndex = dailySummaries.findIndex(summary => summary.date === date);
+            
+            if (existingIndex >= 0) {
+                dailySummaries[existingIndex] = {
+                    date,
+                    totalFlights,
+                    delayedFlights,
+                    onTimeFlights,
+                    earlyFlights,
+                    totalPassengers,
+                    totalBaggage,
+                    avgLoadFactor
+                };
+            } else {
+                dailySummaries.push({
+                    date,
+                    totalFlights,
+                    delayedFlights,
+                    onTimeFlights,
+                    earlyFlights,
+                    totalPassengers,
+                    totalBaggage,
+                    avgLoadFactor
+                });
+            }
+        }
+        
+        // Update monthly summary
+        function updateMonthlySummary() {
+            const totalFlights = dailySummaries.reduce((sum, day) => sum + day.totalFlights, 0);
+            const delayedFlights = dailySummaries.reduce((sum, day) => sum + day.delayedFlights, 0);
+            const onTimeFlights = dailySummaries.reduce((sum, day) => sum + day.onTimeFlights, 0);
+            const totalPassengers = dailySummaries.reduce((sum, day) => sum + day.totalPassengers, 0);
+            const totalLoadFactor = dailySummaries.reduce((sum, day) => sum + day.avgLoadFactor, 0);
+            const avgLoadFactor = dailySummaries.length > 0 ? totalLoadFactor / dailySummaries.length : 0;
+            
+            document.getElementById('monthly-total').textContent = totalFlights;
+            document.getElementById('monthly-delayed').textContent = delayedFlights;
+            document.getElementById('monthly-ontime').textContent = onTimeFlights;
+            document.getElementById('monthly-passengers').textContent = totalPassengers.toLocaleString();
+            document.getElementById('monthly-loadfactor').textContent = avgLoadFactor.toFixed(2) + '%';
+        }
+        
+        // Update dashboard with current data
+        function updateDashboard() {
+            // Get selected date
+            const selectedDate = document.getElementById('input-date').value;
+            
+            // Filter flights for selected date
+            const dailyFlights = flightData.filter(flight => flight.date === selectedDate);
+            
+            // Update daily KPIs
+            document.getElementById('daily-total').textContent = dailyFlights.length;
+            document.getElementById('daily-delayed').textContent = dailyFlights.filter(flight => flight.status === "Delayed").length;
+            document.getElementById('daily-ontime').textContent = dailyFlights.filter(flight => flight.status === "On Time").length;
+            document.getElementById('daily-early').textContent = dailyFlights.filter(flight => flight.status === "Early").length;
+            document.getElementById('daily-passengers').textContent = dailyFlights.reduce((sum, flight) => sum + flight.passengers, 0);
+            document.getElementById('daily-baggage').textContent = dailyFlights.reduce((sum, flight) => sum + flight.baggage, 0);
+            
+            // Update flight details table
+            const detailsBody = document.getElementById('flight-details-body');
+            detailsBody.innerHTML = '';
+            
+            dailyFlights.forEach(flight => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${flight.flightNo}</td>
+                    <td>${flight.airline}</td>
+                    <td>${flight.std}</td>
+                    <td>${flight.atd}</td>
+                    <td>${flight.delay > 0 ? '+' : ''}${flight.delay} min</td>
+                    <td>${flight.passengers}</td>
+                    <td>${flight.status}</td>
+                `;
+                detailsBody.appendChild(row);
+            });
+            
+            // Update daily summary table
+            const summaryBody = document.getElementById('daily-summary-body');
+            summaryBody.innerHTML = '';
+            
+            dailySummaries.forEach(day => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${day.date}</td>
+                    <td>${day.totalFlights}</td>
+                    <td>${day.delayedFlights}</td>
+                    <td>${day.onTimeFlights}</td>
+                    <td>${day.totalPassengers}</td>
+                    <td>${day.totalBaggage}</td>
+                `;
+                summaryBody.appendChild(row);
+            });
+            
+            // Update charts
+            updateCharts();
+            
+            // Update monthly summary
+            updateMonthlySummary();
+        }
+        
+        // Update charts
+        function updateCharts() {
+            // Daily Status Chart (Doughnut)
+            const dailyStatusCtx = document.getElementById('dailyStatusChart').getContext('2d');
+            
+            if (window.dailyStatusChart) {
+                window.dailyStatusChart.destroy();
+            }
+            
+            const selectedDate = document.getElementById('input-date').value;
+            const dailyFlights = flightData.filter(flight => flight.date === selectedDate);
+            
+            const delayedCount = dailyFlights.filter(flight => flight.status === "Delayed").length;
+            const onTimeCount = dailyFlights.filter(flight => flight.status === "On Time").length;
+            const earlyCount = dailyFlights.filter(flight => flight.status === "Early").length;
+            
+            window.dailyStatusChart = new Chart(dailyStatusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Delayed', 'On Time', 'Early'],
+                    datasets: [{
+                        data: [delayedCount, onTimeCount, earlyCount],
+                        backgroundColor: [
+                            '#ea4335',
+                            '#34a853',
+                            '#4285f4'
+                        ],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+            
+            // Monthly Trend Chart (Line)
+            const monthlyTrendCtx = document.getElementById('monthlyTrendChart').getContext('2d');
+            
+            if (window.monthlyTrendChart) {
+                window.monthlyTrendChart.destroy();
+            }
+            
+            // Sort daily summaries by date
+            const sortedSummaries = [...dailySummaries].sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            window.monthlyTrendChart = new Chart(monthlyTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: sortedSummaries.map(day => day.date),
+                    datasets: [
+                        {
+                            label: 'Total Flights',
+                            data: sortedSummaries.map(day => day.totalFlights),
+                            borderColor: '#1a73e8',
+                            backgroundColor: 'rgba(26, 115, 232, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Delayed Flights',
+                            data: sortedSummaries.map(day => day.delayedFlights),
+                            borderColor: '#ea4335',
+                            backgroundColor: 'rgba(234, 67, 53, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Flights'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Set up event listeners
+        window.onload = function() {
+            // Initialize with sample data
+            initSampleData();
+            
+            // Add flight button
+            document.getElementById('add-flight-btn').addEventListener('click', function() {
+                const date = document.getElementById('input-date').value;
+                const flightNo = document.getElementById('input-flightno').value;
+                const airline = document.getElementById('input-airline').value;
+                const std = document.getElementById('input-std').value;
+                const atd = document.getElementById('input-atd').value;
+                const passengers = parseInt(document.getElementById('input-passengers').value);
+                const baggage = parseInt(document.getElementById('input-baggage').value);
+                const loadFactor = parseFloat(document.getElementById('input-loadfactor').value);
+                const aircraft = document.getElementById('input-aircraft').value;
+                
+                if (!date || !flightNo || !airline || !std || !atd || isNaN(passengers) || isNaN(baggage) || isNaN(loadFactor) || !aircraft) {
+                    alert("Please fill in all fields with valid values");
+                    return;
+                }
+                
+                const delay = calculateDelay(std, atd);
+                const status = determineStatus(delay);
+                
+                // Add new flight to data
+                flightData.push({
+                    date,
+                    flightNo,
+                    airline,
+                    std,
+                    atd,
+                    delay,
+                    passengers,
+                    baggage,
+                    loadFactor,
+                    aircraft,
+                    status
+                });
+                
+                // Update daily summary
+                updateDailySummary(date);
+                
+                // Update dashboard
+                updateDashboard();
+                
+                alert(`Flight ${flightNo} added successfully!`);
+            });
+            
+            // Reset form button
+            document.getElementById('reset-form-btn').addEventListener('click', function() {
+                document.getElementById('input-flightno').value = '';
+                document.getElementById('input-airline').value = '';
+                document.getElementById('input-std').value = '';
+                document.getElementById('input-atd').value = '';
+                document.getElementById('input-passengers').value = '';
+                document.getElementById('input-baggage').value = '';
+                document.getElementById('input-loadfactor').value = '';
+                document.getElementById('input-aircraft').value = '';
+            });
+            
+            // Calculate monthly button
+            document.getElementById('calculate-btn').addEventListener('click', function() {
+                updateMonthlySummary();
+                alert("Monthly summary calculated!");
+            });
+            
+            // Date change handler
+            document.getElementById('input-date').addEventListener('change', function() {
+                updateDashboard();
+            });
+        };
+    </script>
+</body>
+</html>
